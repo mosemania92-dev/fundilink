@@ -1,0 +1,120 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  PROVIDER
+  ADMIN
+}
+
+enum ProviderStatus {
+  PENDING
+  VERIFIED
+  SUSPENDED
+}
+
+enum JobStatus {
+  REQUESTED
+  QUOTED
+  ACCEPTED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+model User {
+  id           Int              @id @default(autoincrement())
+  email        String           @unique
+  name         String
+  phone        String?
+  passwordHash String
+  role         Role             @default(CUSTOMER)
+  provider     ProviderProfile?
+  jobs         JobRequest[]
+  saved        SavedProvider[]
+  reviews      Review[]
+}
+
+model Category {
+  id        Int               @id @default(autoincrement())
+  name      String            @unique
+  providers ProviderProfile[]
+}
+
+model ProviderProfile {
+  id         Int             @id @default(autoincrement())
+  userId     Int             @unique
+  categoryId Int
+  area       String
+  hourlyRate Int
+  callOutFee Int             @default(0)
+  bio        String?
+  status     ProviderStatus  @default(PENDING)
+  avgRating  Float           @default(0)
+  user       User            @relation(fields: [userId], references: [id])
+  category   Category        @relation(fields: [categoryId], references: [id])
+  jobs       JobRequest[]
+  bookings   Booking[]
+  savedBy    SavedProvider[]
+  reviews    Review[]
+}
+
+model SavedProvider {
+  userId     Int
+  providerId Int
+  user       User            @relation(fields: [userId], references: [id])
+  provider   ProviderProfile @relation(fields: [providerId], references: [id])
+
+  @@id([userId, providerId])
+}
+
+model JobRequest {
+  id              Int             @id @default(autoincrement())
+  customerId      Int
+  providerId      Int
+  description     String
+  status          JobStatus       @default(REQUESTED)
+  quotedPrice     Int?
+  finalPrice      Int?
+  cancellationFee Int             @default(0)
+  createdAt       DateTime        @default(now())
+  customer        User            @relation(fields: [customerId], references: [id])
+  provider        ProviderProfile @relation(fields: [providerId], references: [id])
+  booking         Booking?
+  review          Review?
+}
+
+model Booking {
+  id         Int             @id @default(autoincrement())
+  jobId      Int             @unique
+  providerId Int
+  startTime  DateTime
+  endTime    DateTime
+  status     BookingStatus   @default(CONFIRMED)
+  job        JobRequest      @relation(fields: [jobId], references: [id])
+  provider   ProviderProfile @relation(fields: [providerId], references: [id])
+}
+
+model Review {
+  id         Int             @id @default(autoincrement())
+  jobId      Int             @unique
+  customerId Int
+  providerId Int
+  rating     Int
+  comment    String?
+  createdAt  DateTime        @default(now())
+  job        JobRequest      @relation(fields: [jobId], references: [id])
+  customer   User            @relation(fields: [customerId], references: [id])
+  provider   ProviderProfile @relation(fields: [providerId], references: [id])
+}
